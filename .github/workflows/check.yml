@@ -1,1 +1,35 @@
-/Users/cat/Desktop/science-edge-alert/.github/workflows/check.yml
+name: Science Edge check
+
+on:
+  schedule:
+    # Every 30 minutes, 07:00-17:30 Taiwan time (cron uses UTC, 8 hours behind)
+    - cron: "0,30 23 * * *"    # 07:00 and 07:30
+    - cron: "0,30 0-9 * * *"   # 08:00 to 17:30
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test alert
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 check.py ${{ inputs.test && '--test' || '' }}
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Remember what was already sent
+        if: always()
+        run: |
+          [ -f seen.json ] || exit 0
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add seen.json
+          git diff --cached --quiet || { git commit -m "Update seen posts" && git push; }
